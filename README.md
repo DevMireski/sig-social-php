@@ -24,4 +24,4 @@ Fornecer uma solução digital leve, acessível e funcional para apoiar a organi
 ## Como Executar Localmente
 1. Clone este repositório dentro da pasta `htdocs` do seu XAMPP:
    ```bash
-   git clone [https://github.com/DevMireski/sig-social-php.git](https://github.com/DevMireski/sig-social-php.git)
+   git clone [https://github.com/DevMireski/sig-social-php.git](git@github.com:DevMireski/sig-social-php.git)
