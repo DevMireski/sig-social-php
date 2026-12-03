@@ -1,5 +1,4 @@
 <?php require_once __DIR__ . '/../source/auth/login_action.php'; ?>
-
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
