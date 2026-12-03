@@ -1,10 +1,11 @@
 <?php
 
 require_once __DIR__ . '/session.php';
+require_once __DIR__ . '/../helpers.php';
 require_once __DIR__ . '/../drive/connection.php';
 
 if(!empty($_SESSION['usuario_id'])) {
-    header('Location: painel.php');
+    header('Location: ../source/admin/painel.php');
     exit;  
 }
 
@@ -38,7 +39,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $_SESSION['usuario_perfil'] = $usuario['perfil'];
             $_SESSION['ultimo_acesso']  = time();
 
-            header('Location: painel.php');
+            header('Location: ../source/admin/painel.php');
             exit;
         }
         $erro = 'E-mail ou senha inválidos.';

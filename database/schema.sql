@@ -37,13 +37,18 @@ CREATE TABLE `eventos` (
   `horario` time,
   `local` varchar(150),
   `imagem` varchar(255),
-  `tipo_apoio` ENUM ('valor', 'voluntario', 'itens', 'outro') NOT NULL,
+  `created_at` timestamp DEFAULT (now())
+);
+
+CREATE TABLE `apoios` (
+  `id` integer PRIMARY KEY AUTO_INCREMENT,
+  `tipo` ENUM ('valor', 'voluntario', 'itens', 'outro') NOT NULL,
   `valor` decimal(10,2),
-  `recorrencia` varchar(10),
-  `nome` varchar(120),
+  `recorrencia` ENUM ('unica', 'mensal'),
+  `nome` varchar(120) NOT NULL,
   `contato` varchar(150),
   `mensagem` text,
-  `status` varchar(15) NOT NULL DEFAULT 'novo',
+  `status` ENUM ('novo', 'em contato', 'concluido') NOT NULL DEFAULT 'novo',
   `created_at` timestamp DEFAULT (now())
 );
 
