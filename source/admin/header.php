@@ -22,9 +22,23 @@ $admin  = substr($script, 0, strpos($script, '/source/admin') + strlen('/source/
                 <li class="nav-item">
                     <a class="nav-link px-3 <?= ($file == "eventos.php") ? "active" : "" ?>" href="<?= $admin ?>/eventos/eventos.php">Eventos</a>
                 </li>
-                <!-- <li class="nav-item">
-                    <a class="nav-link px-3" href="#"></a>
-                </li> -->
+                <li class="nav-item">
+                    <a class="nav-link px-3 <?= ($file == "contatos.php") ? "active" : "" ?>" href="<?= $admin ?>/contatos/contatos.php">Contatos</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link px-3 <?= ($file == "conteudos.php") ? "active" : "" ?>" href="<?= $admin ?>/conteudos/conteudos.php">Conteúdos</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link px-3 <?= ($file == "apoios.php") ? "active" : "" ?>" href="<?= $admin ?>/apoios/apoios.php">Apoios</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link px-3 <?= ($file == "entidade.php") ? "active" : "" ?>" href="<?= $admin ?>/entidade/entidade.php">Entidade</a>
+                </li>
+                <?php if ($_SESSION['usuario_perfil'] === 'admin'): ?>
+                <li class="nav-item">
+                    <a class="nav-link px-3 <?= ($file == "usuarios.php") ? "active" : "" ?>" href="<?= $admin ?>/usuarios/usuarios.php">Usuários</a>
+                </li>
+                <?php endif; ?>
             </ul>
 
             <div class="d-flex align-items-center gap-3">
