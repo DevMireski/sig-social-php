@@ -168,7 +168,7 @@
 
                 <?php if (isset($erro)): ?>
                     <div class="alert alert-danger" role="alert">
-                        <?= htmlspecialchars($erro, ENT_QUOTES, 'UTF-8') ?>
+                        <?= h($erro) ?>
                     </div>
                 <?php endif; ?>
 
