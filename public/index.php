@@ -5,15 +5,20 @@ $linkWhats = 'https://wa.me/555547988414192';
 require_once __DIR__ . '/../source/helpers.php';
 require_once __DIR__ . '/../source/drive/connection.php';
 
-$stmt = $conn->prepare("
+$stmt1 = $conn->prepare("
     SELECT titulo, tipo, descricao, data_evento, horario, local
     FROM eventos
     WHERE data_evento >= CURDATE()
     ORDER BY data_evento, horario
     LIMIT 4
 ");
-$stmt->execute();
-$eventos   = $stmt->fetchAll(PDO::FETCH_ASSOC);
+$stmt1->execute();
+$eventos   = $stmt1->fetchAll(PDO::FETCH_ASSOC);
+
+$stmt2 = $conn->prepare("SELECT chave, corpo FROM conteudos LIMIT 4");
+$stmt2->execute();
+$conteudos = $stmt2->fetchAll(PDO::FETCH_ASSOC);
+
 $principal = array_shift($eventos);
 
 ?>
@@ -120,12 +125,8 @@ $principal = array_shift($eventos);
                 <!-- Imagens -->
                 <div class="col-lg-6">
                     <div class="sobre-fotos">
-                        <img class="sobre-foto"
-                             src="assets/imgs/hero/passeio-a-cavalo.png"
-                             alt="Criança durante um passeio a cavalo, acompanhada por um profissional da equipe">
-                        <img class="sobre-foto sobre-foto--baixo"
-                             src="assets/imgs/hero/ilustracao-equoterapia.jpg"
-                             alt="Ilustração de uma criança de capacete montada em um cavalo, ao lado de um adulto de chapéu que segura as rédeas">
+                        <img class="sobre-foto" src="assets/imgs/hero/passeio-a-cavalo.png" alt="Criança durante um passeio a cavalo, acompanhada por um profissional da equipe">
+                        <img class="sobre-foto sobre-foto--baixo" src="assets/imgs/hero/ilustracao-equoterapia.jpg" alt="Ilustração de uma criança de capacete montada em um cavalo, ao lado de um adulto de chapéu que segura as rédeas">
                     </div>
                 </div>
 
@@ -148,31 +149,20 @@ $principal = array_shift($eventos);
         </div>
 
         <div class="terra">
-        <section id="o-que-fazemos" class="o-que-fazemos container py-5">
-            <h2>O que fazemos:</h2>
+            <section id="o-que-fazemos" class="o-que-fazemos container py-5">
+                <h2>O que fazemos:</h2>
 
-            <?php foreach ($servicos as $servico): ?>
-                <article class="servico">
-                    <div class="servico-rotulo">
-                        <h3><?= htmlspecialchars($servico['titulo']) ?></h3>
-                        <p><?= htmlspecialchars($servico['subtitulo']) ?></p>
-                    </div>
-
-                    <div class="servico-conteudo">
-                        <!-- Espaço para fotos 
-                        <div class="d-flex gap-2 mb-4">
-                            <img src="assets/imgs/..." alt="..." class="rounded-4" height="200">
-                        </div>-->
-                        <h4><?= htmlspecialchars($servico['chamada']) ?></h4>
-                        <ul>
-                            <?php foreach ($servico['pontos'] as $ponto): ?>
-                                <li><?= htmlspecialchars($ponto) ?></li>
-                            <?php endforeach; ?>
-                        </ul>
-                    </div>
-                </article>
-            <?php endforeach; ?>
-        </section>
+                <?php foreach ($conteudos as $conteudo): ?>
+                    <article class="servico">
+                        <div class="servico-rotulo">
+                            <h3><?= htmlspecialchars($conteudo['chave']) ?></h3>
+                        </div>
+                        <div class="servico-conteudo">
+                            <p><?= htmlspecialchars($conteudo['corpo']) ?></p>
+                        </div>
+                    </article>
+                <?php endforeach; ?>
+            </section>
         </div>
 
         <section id="eventos" class="bg-white">
