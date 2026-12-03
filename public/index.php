@@ -2,44 +2,20 @@
 $telefones = ['(47) 98841-4192', '(47) 98814-8688', '(47) 99106-0532'];
 $linkWhats = 'https://wa.me/555547988414192';
 
-$servicos = [
-    [
-        'titulo'    => 'Equoterapia',
-        'subtitulo' => 'Atendimento gratuito',
-        'chamada'   => 'Para quem mais precisa',
-        'pontos'    => [
-            'Atendemos crianças, adolescentes e adultos com deficiência ou necessidades especiais.',
-            'Recebemos praticantes com autismo, síndrome de Down, paralisia cerebral, síndromes raras e sequelas neurológicas, como pós-AVC.',
-            'Os atendimentos são gratuitos, em Rio do Sul e região.',
-        ],
-    ],
-    [
-        'titulo'    => 'Reabilitação com o cavalo',
-        'subtitulo' => 'Física, motora e cognitiva',
-        'chamada'   => 'O cavalo como aliado no tratamento',
-        'pontos'    => [
-            'Usamos o cavalo na reabilitação física, motora e cognitiva dos praticantes.',
-        ],
-    ],
-    [
-        'titulo'    => 'Equipe multidisciplinar',
-        'subtitulo' => 'Cuidado profissional',
-        'chamada'   => 'Quem cuida de cada atendimento',
-        'pontos'    => [
-            'Fisioterapeutas, psicólogos e equitadores trabalham juntos.',
-        ],
-    ],
-    [
-        'titulo'    => 'Apoio e eventos',
-        'subtitulo' => 'Quem nos mantém',
-        'chamada'   => 'Como o projeto continua',
-        'pontos'    => [
-            'Parcerias com as prefeituras, como Rio do Sul e Agronômica.',
-            'Doações e trabalho voluntário.',
-            'Eventos beneficentes: feijoadas, cavalgadas, pedágios e rifas.',
-        ],
-    ],
-];
+require_once __DIR__ . '/../source/helpers.php';
+require_once __DIR__ . '/../source/drive/connection.php';
+
+$stmt = $conn->prepare("
+    SELECT titulo, tipo, descricao, data_evento, horario, local
+    FROM eventos
+    WHERE data_evento >= CURDATE()
+    ORDER BY data_evento, horario
+    LIMIT 4
+");
+$stmt->execute();
+$eventos   = $stmt->fetchAll(PDO::FETCH_ASSOC);
+$principal = array_shift($eventos);
+
 ?>
 
 <!DOCTYPE html>
@@ -198,6 +174,86 @@ $servicos = [
             <?php endforeach; ?>
         </section>
         </div>
+
+        <section id="eventos" class="bg-white">
+            <div class="container py-5">
+                <h2>Eventos</h2>
+                <p class="mb-4">Acompanhe o que vem por aí.</p>
+
+                <div class="row g-4">
+                    <div class="col-md-6">
+                        <div class="border rounded-4 p-4 h-100">
+                            <?php if ($principal): ?>
+                                <span class="badge text-bg-success mb-2">Em destaque</span>
+                                <h3><?= h($principal['titulo']) ?></h3>
+                                <p class="text-muted mb-2">
+                                    <?= h(date('d/m/Y', strtotime($principal['data_evento']))) ?>
+                                    <?php if ($principal['horario']): ?> &middot; <?= h(substr($principal['horario'], 0, 5)) ?><?php endif; ?>
+                                    <?php if ($principal['local']): ?> &middot; <?= h($principal['local']) ?><?php endif; ?>
+                                </p>
+                                <p class="mb-0"><?= h($principal['descricao']) ?></p>
+                            <?php endif; ?>
+                        </div>
+                    </div>
+
+                    <div class="col-md-6 d-flex flex-column gap-3">
+                        <?php foreach ($eventos as $evento): ?>
+                            <div class="border rounded-4 p-3">
+                                <h4 class="h6 mb-1"><?= h($evento['titulo']) ?></h4>
+                                <p class="mb-0 small text-muted">
+                                    <?= h(date('d/m/Y', strtotime($evento['data_evento']))) ?>
+                                    <?php if ($evento['horario']): ?> &middot; <?= h(substr($evento['horario'], 0, 5)) ?><?php endif; ?>
+                                    <?php if ($evento['local']): ?> &middot; <?= h($evento['local']) ?><?php endif; ?>
+                                </p>
+                            </div>
+                        <?php endforeach; ?>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="doe-agora" class="bg-white border-top">
+            <div class="container py-5">
+                <h2>Quer ajudar? Como você prefere?</h2>
+                <p class="mb-4">Escolha uma forma.</p>
+
+                <div class="row g-3 mb-5">
+                    <div class="col-6 col-md-3">
+                        <button type="button" class="btn btn-outline-success w-100 py-3">
+                            <img src="assets/icons/hand-holding-heart-solid-full.svg" alt="" width="28" height="28"><br>
+                            Doar um valor
+                        </button>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <button type="button" class="btn btn-outline-success w-100 py-3">
+                            <img src="assets/icons/handshake-angle-solid-full.svg" alt="" width="28" height="28"><br>
+                            Ser voluntário
+                        </button>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <button type="button" class="btn btn-outline-success w-100 py-3">
+                            <img src="assets/icons/gift-solid-full.svg" alt="" width="28" height="28"><br>
+                            Doar itens
+                        </button>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <button type="button" class="btn btn-outline-success w-100 py-3">
+                            <img src="assets/icons/comment-dots-solid-full.svg" alt="" width="28" height="28"><br>
+                            Outra forma
+                        </button>
+                    </div>
+                </div>
+
+                <h3>Escolha um valor</h3>
+                <div class="d-flex flex-wrap gap-2 mt-3">
+                    <button type="button" class="btn btn-outline-secondary">R$ 25</button>
+                    <button type="button" class="btn btn-outline-secondary">R$ 50</button>
+                    <button type="button" class="btn btn-outline-secondary">R$ 100</button>
+                    <button type="button" class="btn btn-outline-secondary">Outro valor</button>
+                </div>
+                <button type="button" class="btn btn-success mt-4">Quero doar</button>
+            </div>
+        </section>
     </main>
 
     <footer class="site-footer">
