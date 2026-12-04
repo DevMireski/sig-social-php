@@ -532,19 +532,11 @@ unset($_SESSION['apoio_aviso']);
                                 <a href="mailto:<?= h($email['valor']) ?>"><?= h($email['valor']) ?></a>
                             </li>
                         <?php endforeach; ?>
-                        <li>
-                            <span class="icone icone-local"></span>
-                            <span>
-                                <strong class="text-white">Onde atendemos:</strong><br>
-                                Parque Municipal de Eventos, Rua 7 de Setembro, 215, Centro,
-                                Agronômica - SC
-                            </span>
-                        </li>
                         <?php if ($entidade['endereco']): ?>
                         <li>
                             <span class="icone icone-local"></span>
                             <span>
-                                <strong class="text-white">Endereço em Rio do Sul:</strong><br>
+                                <strong class="text-white">Endereço:</strong><br>
                                 <?= h($entidade['endereco']) ?>
                             </span>
                         </li>
