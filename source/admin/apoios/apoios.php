@@ -24,6 +24,8 @@ $itens = $stmt->fetchAll(PDO::FETCH_ASSOC);
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Nunito:ital,wght@0,200..1000;1,200..1000&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../../../public/assets/datatables/dataTables.bootstrap5.min.css">
+    <link rel="stylesheet" href="../../../public/assets/css/admin.css">
     <style>
         .navbar-nav .nav-link {
             border-radius: 0.375rem;
@@ -50,19 +52,14 @@ $itens = $stmt->fetchAll(PDO::FETCH_ASSOC);
 <body>
     <?php include __DIR__ . "/../header.php" ?>
 
-    <div class="container-fluid px-4">
-        <div class="m-1">
-            <ul class="d-flex align-items-center justify-content-start" style="list-style: none; padding-left: 0;">
-                <li class="item-option">
-                    <a class="nav-link p-2 px-4 pe-4" href="#" id="btnCriar" data-bs-toggle="modal" data-bs-target="#modalCadastro">Criar</a>
-                </li>
-            </ul>
+    <main class="admin-pagina container-fluid px-4">
+        <div class="admin-topo">
+            <h1>Apoios</h1>
+            <button type="button" class="btn btn-success" id="btnCriar" data-bs-toggle="modal" data-bs-target="#modalCadastro">+ Novo apoio</button>
         </div>
-    </div>
 
-    <div class="container-fluid px-4">
-        <div class="table-responsive shadow-sm rounded">
-            <table class="table table-hover table-striped align-middle mb-0 bg-white">
+        <div class="admin-tabela">
+            <table class="table table-hover align-middle mb-0 tabela-dados" style="width: 100%">
                 <thead class="table-dark">
                     <tr>
                         <th>ID</th>
@@ -78,9 +75,6 @@ $itens = $stmt->fetchAll(PDO::FETCH_ASSOC);
                     </tr>
                 </thead>
                 <tbody>
-                <?php if (!$itens): ?>
-                    <tr><td colspan="10" class="text-center text-muted py-4">Nenhum registro cadastrado.</td></tr>
-                <?php endif; ?>
                 <?php foreach ($itens as $item): ?>
                     <tr>
                         <td><?= h($item['id']) ?></td>
@@ -115,7 +109,7 @@ $itens = $stmt->fetchAll(PDO::FETCH_ASSOC);
                 </tbody>
             </table>
         </div>
-    </div>
+    </main>
 
     <div class="modal fade" id="modalCadastro" tabindex="-1" aria-labelledby="modalCadastroLabel" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
@@ -185,6 +179,10 @@ $itens = $stmt->fetchAll(PDO::FETCH_ASSOC);
     </div>
 
     <script src="../../../public/assets/bootstrap/js/bootstrap.bundle.min.js"></script>
+    <script src="../../../public/assets/datatables/jquery.min.js"></script>
+    <script src="../../../public/assets/datatables/dataTables.min.js"></script>
+    <script src="../../../public/assets/datatables/dataTables.bootstrap5.min.js"></script>
+    <script src="../../../public/assets/js/admin-tabela.js"></script>
     <script>
         // O mesmo modal serve para criar (campos vazios) e editar (campos preenchidos)
         var form = document.querySelector('#modalCadastro form');
@@ -195,20 +193,20 @@ $itens = $stmt->fetchAll(PDO::FETCH_ASSOC);
             document.getElementById('modalCadastroLabel').textContent = 'Novo registro';
         });
 
-        document.querySelectorAll('.btn-editar').forEach(function (btn) {
-            btn.addEventListener('click', function () {
-                var d = btn.dataset;
-                form.reset();
-                document.getElementById('campoId').value = d.id;
-                form.tipo.value = d.tipo;
-                form.valor.value = d.valor;
-                form.recorrencia.value = d.recorrencia;
-                form.nome.value = d.nome;
-                form.contato.value = d.contato;
-                form.mensagem.value = d.mensagem;
-                form.status.value = d.status;
-                document.getElementById('modalCadastroLabel').textContent = 'Editar registro';
-            });
+        document.addEventListener('click', function (e) {
+            var btn = e.target.closest('.btn-editar');
+            if (!btn) { return; }
+            var d = btn.dataset;
+            form.reset();
+            document.getElementById('campoId').value = d.id;
+            form.tipo.value = d.tipo;
+            form.valor.value = d.valor;
+            form.recorrencia.value = d.recorrencia;
+            form.nome.value = d.nome;
+            form.contato.value = d.contato;
+            form.mensagem.value = d.mensagem;
+            form.status.value = d.status;
+            document.getElementById('modalCadastroLabel').textContent = 'Editar registro';
         });
     </script>
 </body>
