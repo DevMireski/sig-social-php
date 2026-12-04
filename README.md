@@ -9,20 +9,24 @@ Entregar à **Equovali** (associação de equoterapia de Rio do Sul/SC, sem fins
 
 **Site público** (`public/`)
 - [x] Página inicial com apresentação, "O que fazemos", eventos e contatos
-- [x] Próximos eventos lidos do banco (evento principal + lista dos seguintes)
-- [ ] Seção "Como ajudar" com formulário que grave em `apoios` (hoje só o layout)
-- [ ] Contatos e textos do site lidos do banco (hoje estão fixos no `index.php`)
+- [x] Dados lidos do banco: entidade, contatos, conteúdos do "O que fazemos" e eventos
+- [x] Evento principal em destaque e demais eventos em carrossel
+- [x] Seção "Como ajudar" (doar valor, ser voluntário, doar itens e outra forma) gravando em `apoios`
+- [ ] Texto da apresentação ainda fixo no `index.php`
 
 **Painel administrativo** (`source/admin/`)
 - [x] Login e logout, com senha em hash e sessão com tempo de inatividade
 - [x] Proteção das páginas do painel (`access.php`)
 - [x] Perfis `admin` e `editor` (apenas admin gerencia usuários)
+- [x] Página inicial do painel com totais de apoios (valores, voluntários e itens), últimos apoios, próximos eventos e quantidade de conteúdos
 - [x] Cadastros com listar, criar, editar e excluir: **eventos, contatos, conteúdos, usuários e apoios**
+- [x] Listas com busca, ordenação e paginação (DataTables)
 - [x] Edição dos dados da **entidade** (registro único)
 
 ## Tecnologias
 - **Back-end:** PHP 8+ puro, PDO com consultas preparadas
 - **Front-end:** HTML5, CSS3, Bootstrap 5 (local) e JavaScript puro
+- **Painel:** DataTables e jQuery (locais, em `public/assets/datatables/`) para as listas
 - **Banco de dados:** MySQL
 - **Ambiente local:** XAMPP (Apache + MySQL)
 
