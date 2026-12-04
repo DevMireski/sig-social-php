@@ -1,26 +1,100 @@
 <?php
-$telefones = ['(47) 98841-4192', '(47) 98814-8688', '(47) 99106-0532'];
-$linkWhats = 'https://wa.me/555547988414192';
-
+require_once __DIR__ . '/../source/auth/session.php';
 require_once __DIR__ . '/../source/helpers.php';
 require_once __DIR__ . '/../source/drive/connection.php';
 
-$stmt1 = $conn->prepare("
+$entidade = $conn->query("SELECT nome, endereco, descricao FROM entidade ORDER BY id LIMIT 1")->fetch(PDO::FETCH_ASSOC);
+$entidade = $entidade ?: ['nome' => 'Equovali', 'endereco' => '', 'descricao' => ''];
+
+$contatos = ['email' => [], 'telefone' => [], 'whatsapp' => [], 'instagram' => [], 'facebook' => []];
+foreach ($conn->query("SELECT tipo, valor, rotulo FROM contatos WHERE ativo = 1 ORDER BY ordem, id") as $c) {
+    $contatos[$c['tipo']][] = $c;
+}
+
+$somenteNumeros = fn($v) => preg_replace('/\D/', '', (string) $v);
+
+$linkWhats = null;
+if ($contatos['whatsapp']) {
+    $w = $contatos['whatsapp'][0]['valor'];
+    if (stripos($w, 'http') === 0) {
+        $linkWhats = $w;
+    } else {
+        $n = $somenteNumeros($w);
+        $linkWhats = 'https://wa.me/' . (strlen($n) <= 11 ? '55' . $n : $n);
+    }
+}
+$linkInstagram = $contatos['instagram'][0]['valor'] ?? null;
+$linkFacebook  = $contatos['facebook'][0]['valor'] ?? null;
+
+$servicos = [];
+foreach ($conn->query("SELECT chave, corpo FROM conteudos ORDER BY id") as $c) {
+    $linhas = array_values(array_filter(array_map('trim', preg_split('/\R/', $c['corpo'])), 'strlen'));
+    $servicos[] = [
+        'titulo'  => $c['chave'],
+        'chamada' => $linhas[0] ?? '',
+        'pontos'  => array_slice($linhas, 1),
+    ];
+}
+
+$mesesCurto = [1 => 'jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+$mesesLongo = [1 => 'janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+
+$eventos = $conn->query("
     SELECT titulo, tipo, descricao, data_evento, horario, local
     FROM eventos
-    WHERE data_evento >= CURDATE()
-    ORDER BY data_evento, horario
-    LIMIT 4
-");
-$stmt1->execute();
-$eventos   = $stmt1->fetchAll(PDO::FETCH_ASSOC);
+    ORDER BY data_evento
+    LIMIT 200
+")->fetchAll(PDO::FETCH_ASSOC);
 
-$stmt2 = $conn->prepare("SELECT chave, corpo FROM conteudos LIMIT 4");
-$stmt2->execute();
-$conteudos = $stmt2->fetchAll(PDO::FETCH_ASSOC);
+$hoje = new DateTimeImmutable('today');
+foreach ($eventos as &$ev) { $ev['dec'] = new DateTimeImmutable($ev['data_evento']); }
+unset($ev);
 
-$principal = array_shift($eventos);
+$proximos = array_values(array_filter($eventos, fn($e) => $e['dec'] >= $hoje));
+$passados = array_values(array_filter($eventos, fn($e) => $e['dec'] < $hoje));
+usort($proximos, fn($a, $b) => $a['dec'] <=> $b['dec']);
+usort($passados, fn($a, $b) => $b['dec'] <=> $a['dec']);
 
+$destaque = $proximos[0] ?? null;
+$demais   = array_merge(array_slice($proximos, 1), array_slice($passados, 0, 6));
+
+$dataExtenso = fn($e) => $e['dec']->format('j') . ' de ' . $mesesLongo[(int) $e['dec']->format('n')] . ' de ' . $e['dec']->format('Y');
+$horaTexto   = fn($e) => $e['horario'] ? str_replace(':', 'h', substr($e['horario'], 0, 5)) : '';
+
+$cartaoEvento = function (array $e, bool $encerrado) use ($mesesCurto, $dataExtenso): string {
+    return sprintf(
+        '<article class="evento-card%s">'
+        . '<div class="evento-data" aria-hidden="true"><span class="dia">%s</span><span class="mes">%s</span></div>'
+        . '<div class="evento-info"><span class="evento-tipo">%s</span>%s<h3>%s</h3>'
+        . '<p class="evento-meta"><span class="icone icone-calendario"></span><time datetime="%s">%s</time></p>%s</div>'
+        . '</article>',
+        $encerrado ? ' evento-card--encerrado' : '',
+        $e['dec']->format('j'),
+        $mesesCurto[(int) $e['dec']->format('n')],
+        h($e['tipo']),
+        $encerrado ? '<span class="evento-selo">Encerrado</span>' : '',
+        h($e['titulo']),
+        $e['dec']->format('Y-m-d'),
+        h($dataExtenso($e)),
+        $e['local'] ? '<p class="evento-meta"><span class="icone icone-local"></span>' . h($e['local']) . '</p>' : ''
+    );
+};
+
+$valoresSugeridos = [20, 50, 100, 200];
+
+$formasDeAjudar = [
+    'valor'      => ['titulo' => 'Doar um valor',  'sub' => 'Uma vez ou todo mês',   'icone' => 'icone-doacao'],
+    'voluntario' => ['titulo' => 'Ser voluntário', 'sub' => 'Doe seu tempo',         'icone' => 'icone-voluntario'],
+    'itens'      => ['titulo' => 'Doar itens',     'sub' => 'Ração, feno, materiais', 'icone' => 'icone-presente'],
+    'outro'      => ['titulo' => 'Outra forma',    'sub' => 'Parcerias e ideias',    'icone' => 'icone-conversa'],
+];
+$forma = $_GET['forma'] ?? 'valor';
+if (!isset($formasDeAjudar[$forma])) {
+    $forma = 'valor';
+}
+
+$aviso = $_SESSION['apoio_aviso'] ?? null;
+unset($_SESSION['apoio_aviso']);
 ?>
 
 <!DOCTYPE html>
@@ -28,7 +102,7 @@ $principal = array_shift($eventos);
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Equovali</title>
+    <title><?= h($entidade['nome']) ?></title>
     <link rel="shortcut icon" href="assets/imgs/logo-icone.png" type="image/x-icon">
     <link rel="stylesheet" href="assets/bootstrap/css/bootstrap.min.css">
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -41,7 +115,7 @@ $principal = array_shift($eventos);
     <header class="site-header">
         <nav class="navbar navbar-expand-md navbar-dark justify-content-between align-items-center container">
             <a class="navbar-brand" href="./">
-                <img src="assets/imgs/logo-icone.png" alt="Equovali" style="width: 50px;">
+                <img src="assets/imgs/logo-icone.png" alt="<?= h($entidade['nome']) ?>" style="width: 50px;">
             </a>
 
             <button class="navbar-toggler me-2 button-buger" type="button"
@@ -57,29 +131,36 @@ $principal = array_shift($eventos);
             <div class="collapse navbar-collapse" id="menuPrincipal">
                 <ul class="navbar-nav me-auto acessos">
                     <li class="nav-item"><a class="nav-link" href="#inicio">Início</a></li>
-                    <li class="nav-item"><a class="nav-link" href="#quem-somos">Quem Somos</a></li>
+                    <li class="nav-item"><a class="nav-link" href="#o-que-fazemos">O que fazemos</a></li>
+                    <li class="nav-item"><a class="nav-link" href="#eventos">Eventos</a></li>
                     <li class="nav-item"><a class="nav-link" href="#doe-agora">Doe agora</a></li>
                 </ul>
 
                 <ul class="navbar-nav flex-row gap-3 social">
+                    <?php if ($linkInstagram): ?>
                     <li class="nav-item">
-                        <a class="nav-link" href="https://www.instagram.com/equovaliequoterapia/"
-                           target="_blank" rel="noopener noreferrer" aria-label="Instagram da Equovali">
+                        <a class="nav-link" href="<?= h($linkInstagram) ?>"
+                           target="_blank" rel="noopener noreferrer" aria-label="Instagram da <?= h($entidade['nome']) ?>">
                             <span class="icone icone-instagram"></span>
                         </a>
                     </li>
+                    <?php endif; ?>
+                    <?php if ($linkFacebook): ?>
                     <li class="nav-item">
-                        <a class="nav-link" href="https://www.facebook.com/EQUOVALI/?locale=pt_BR"
-                           target="_blank" rel="noopener noreferrer" aria-label="Facebook da Equovali">
+                        <a class="nav-link" href="<?= h($linkFacebook) ?>"
+                           target="_blank" rel="noopener noreferrer" aria-label="Facebook da <?= h($entidade['nome']) ?>">
                             <span class="icone icone-facebook"></span>
                         </a>
                     </li>
+                    <?php endif; ?>
+                    <?php if ($linkWhats): ?>
                     <li class="nav-item">
-                        <a class="nav-link" href="<?= htmlspecialchars($linkWhats) ?>"
-                           target="_blank" rel="noopener noreferrer" aria-label="WhatsApp da Equovali">
+                        <a class="nav-link" href="<?= h($linkWhats) ?>"
+                           target="_blank" rel="noopener noreferrer" aria-label="WhatsApp da <?= h($entidade['nome']) ?>">
                             <span class="icone icone-whatsapp"></span>
                         </a>
                     </li>
+                    <?php endif; ?>
                 </ul>
             </div>
         </nav>
@@ -88,7 +169,7 @@ $principal = array_shift($eventos);
         <section id="inicio" class="apresentacao">
             <div>
                 <p class="saudacao">Oi! Nós somos a</p>
-                <h1 class="hero-nome">Equovali</h1>
+                <h1 class="hero-nome"><?= h($entidade['nome']) ?></h1>
                 <p class="hero-sub">Associação de Famílias e Apoiadores de Equoterapia do Alto Vale do Itajaí</p>
             </div>
         </section>
@@ -108,18 +189,24 @@ $principal = array_shift($eventos);
                         <a class="botao botao-borda" href="#o-que-fazemos">Veja o que fazemos</a>
                     </div>
 
+                    <?php if ($linkInstagram || $linkFacebook): ?>
                     <p class="hero-redes mt-4 mb-0">
                         E também no
-                        <a href="https://www.instagram.com/equovaliequoterapia/" target="_blank" rel="noopener noreferrer">
+                        <?php if ($linkInstagram): ?>
+                        <a href="<?= h($linkInstagram) ?>" target="_blank" rel="noopener noreferrer">
                             <span class="icone icone-instagram"></span>
                             Instagram
                         </a>
-                        e
-                        <a href="https://www.facebook.com/EQUOVALI/?locale=pt_BR" target="_blank" rel="noopener noreferrer">
+                        <?php endif; ?>
+                        <?php if ($linkInstagram && $linkFacebook): ?>e<?php endif; ?>
+                        <?php if ($linkFacebook): ?>
+                        <a href="<?= h($linkFacebook) ?>" target="_blank" rel="noopener noreferrer">
                             <span class="icone icone-facebook"></span>
                             Facebook.
                         </a>
+                        <?php endif; ?>
                     </p>
+                    <?php endif; ?>
                 </div>
 
                 <!-- Imagens -->
@@ -152,96 +239,250 @@ $principal = array_shift($eventos);
             <section id="o-que-fazemos" class="o-que-fazemos container py-5">
                 <h2>O que fazemos:</h2>
 
-                <?php foreach ($conteudos as $conteudo): ?>
+                <?php foreach ($servicos as $servico): ?>
                     <article class="servico">
                         <div class="servico-rotulo">
-                            <h3><?= htmlspecialchars($conteudo['chave']) ?></h3>
+                            <h3><?= h($servico['titulo']) ?></h3>
                         </div>
+
                         <div class="servico-conteudo">
-                            <p><?= htmlspecialchars($conteudo['corpo']) ?></p>
+                            <h4><?= h($servico['chamada']) ?></h4>
+                            <?php if ($servico['pontos']): ?>
+                                <ul>
+                                    <?php foreach ($servico['pontos'] as $ponto): ?>
+                                        <li><?= h($ponto) ?></li>
+                                    <?php endforeach; ?>
+                                </ul>
+                            <?php endif; ?>
                         </div>
                     </article>
                 <?php endforeach; ?>
             </section>
         </div>
 
-        <section id="eventos" class="bg-white">
-            <div class="container py-5">
-                <h2>Eventos</h2>
-                <p class="mb-4">Acompanhe o que vem por aí.</p>
+        <section id="eventos" class="eventos">
+            <svg class="onda" viewBox="0 0 1440 80" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+                <path d="M0,80 H1440 V40 C1200,0 960,70 720,40 C480,10 240,70 0,30 Z"/>
+            </svg>
 
-                <div class="row g-4">
-                    <div class="col-md-6">
-                        <div class="border rounded-4 p-4 h-100">
-                            <?php if ($principal): ?>
-                                <span class="badge text-bg-success mb-2">Em destaque</span>
-                                <h3><?= h($principal['titulo']) ?></h3>
-                                <p class="text-muted mb-2">
-                                    <?= h(date('d/m/Y', strtotime($principal['data_evento']))) ?>
-                                    <?php if ($principal['horario']): ?> &middot; <?= h(substr($principal['horario'], 0, 5)) ?><?php endif; ?>
-                                    <?php if ($principal['local']): ?> &middot; <?= h($principal['local']) ?><?php endif; ?>
-                                </p>
-                                <p class="mb-0"><?= h($principal['descricao']) ?></p>
-                            <?php endif; ?>
-                        </div>
-                    </div>
+            <div class="container">
+                <div class="eventos-titulo text-center mb-5">
+                    <h2>Eventos</h2>
+                    <p>Acompanhe o que vem por aí e relembre o que já realizamos.</p>
+                </div>
 
-                    <div class="col-md-6 d-flex flex-column gap-3">
-                        <?php foreach ($eventos as $evento): ?>
-                            <div class="border rounded-4 p-3">
-                                <h4 class="h6 mb-1"><?= h($evento['titulo']) ?></h4>
-                                <p class="mb-0 small text-muted">
-                                    <?= h(date('d/m/Y', strtotime($evento['data_evento']))) ?>
-                                    <?php if ($evento['horario']): ?> &middot; <?= h(substr($evento['horario'], 0, 5)) ?><?php endif; ?>
-                                    <?php if ($evento['local']): ?> &middot; <?= h($evento['local']) ?><?php endif; ?>
-                                </p>
+                <?php if (!$destaque && !$demais): ?>
+                    <p class="text-center">Em breve teremos novidades por aqui.</p>
+                <?php endif; ?>
+
+                <div class="eventos-layout">
+                    <?php if ($destaque):
+                        $dias = (int) $hoje->diff($destaque['dec'])->days;
+                        $contagem = $dias === 0 ? 'É hoje!' : ($dias === 1 ? 'É amanhã!' : "Faltam {$dias} dias");
+                    ?>
+                        <article class="evento-destaque" aria-labelledby="destaque-titulo">
+                            <span class="destaque-rotulo">Próximo evento</span>
+                            <div class="destaque-corpo">
+                                <div class="destaque-data" aria-hidden="true">
+                                    <span class="dia"><?= $destaque['dec']->format('j') ?></span>
+                                    <span class="mes"><?= $mesesCurto[(int) $destaque['dec']->format('n')] ?></span>
+                                </div>
+                                <div>
+                                    <span class="evento-tipo evento-tipo--claro"><?= h($destaque['tipo']) ?></span>
+                                    <h3 id="destaque-titulo"><?= h($destaque['titulo']) ?></h3>
+                                </div>
                             </div>
-                        <?php endforeach; ?>
-                    </div>
+                            <?php if ($destaque['descricao']): ?>
+                                <p class="destaque-desc"><?= h($destaque['descricao']) ?></p>
+                            <?php endif; ?>
+                            <ul class="destaque-meta">
+                                <li><span class="icone icone-calendario"></span>
+                                    <time datetime="<?= $destaque['dec']->format('Y-m-d') ?>"><?= h($dataExtenso($destaque)) ?></time></li>
+                                <?php if ($destaque['horario']): ?>
+                                    <li><span class="icone icone-relogio"></span><?= h($horaTexto($destaque)) ?></li>
+                                <?php endif; ?>
+                                <?php if ($destaque['local']): ?>
+                                    <li><span class="icone icone-local"></span><?= h($destaque['local']) ?></li>
+                                <?php endif; ?>
+                            </ul>
+                            <span class="destaque-contagem"><?= h($contagem) ?></span>
+                        </article>
+                    <?php endif; ?>
+
+                    <?php if ($demais): ?>
+                        <div>
+                            <input type="checkbox" id="eventosPausa" class="eventos-pausa-check">
+                            <div class="eventos-lista" role="region" aria-label="Outros eventos, em rotação"
+                                 style="--duracao: <?= max(24, count($demais) * 8) ?>s">
+                                <div class="eventos-trilho">
+                                    <div class="eventos-grupo">
+                                        <?php foreach ($demais as $e) { echo $cartaoEvento($e, $e['dec'] < $hoje); } ?>
+                                    </div>
+                                    <div class="eventos-grupo" aria-hidden="true" inert>
+                                        <?php foreach ($demais as $e) { echo $cartaoEvento($e, $e['dec'] < $hoje); } ?>
+                                    </div>
+                                </div>
+                            </div>
+                            <label for="eventosPausa" class="eventos-pausa">
+                                <span class="txt-pausar">Pausar rotação</span><span class="txt-retomar">Retomar rotação</span>
+                            </label>
+                        </div>
+                    <?php endif; ?>
                 </div>
             </div>
         </section>
 
-        <section id="doe-agora" class="bg-white border-top">
-            <div class="container py-5">
-                <h2>Quer ajudar? Como você prefere?</h2>
-                <p class="mb-4">Escolha uma forma.</p>
+        <section id="doe-agora" class="doacao">
+            <svg class="onda" viewBox="0 0 1440 80" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+                <path d="M0,0 H1440 V30 C1200,80 960,10 720,40 C480,70 240,10 0,50 Z"/>
+            </svg>
 
-                <div class="row g-3 mb-5">
-                    <div class="col-6 col-md-3">
-                        <button type="button" class="btn btn-outline-success w-100 py-3">
-                            <img src="assets/icons/hand-holding-heart-solid-full.svg" alt="" width="28" height="28"><br>
-                            Doar um valor
-                        </button>
-                    </div>
-                    <div class="col-6 col-md-3">
-                        <button type="button" class="btn btn-outline-success w-100 py-3">
-                            <img src="assets/icons/handshake-angle-solid-full.svg" alt="" width="28" height="28"><br>
-                            Ser voluntário
-                        </button>
-                    </div>
-                    <div class="col-6 col-md-3">
-                        <button type="button" class="btn btn-outline-success w-100 py-3">
-                            <img src="assets/icons/gift-solid-full.svg" alt="" width="28" height="28"><br>
-                            Doar itens
-                        </button>
-                    </div>
-                    <div class="col-6 col-md-3">
-                        <button type="button" class="btn btn-outline-success w-100 py-3">
-                            <img src="assets/icons/comment-dots-solid-full.svg" alt="" width="28" height="28"><br>
-                            Outra forma
-                        </button>
-                    </div>
+            <div class="container">
+                <header class="doacao-topo text-center">
+                    <span class="doacao-selo"><span class="icone icone-doacao"></span> Faça parte</span>
+                    <h2>Quer ajudar? Como você prefere?</h2>
+                    <p>Escolha uma forma. Todas ajudam a manter a equoterapia gratuita.</p>
+                </header>
+
+                <div class="doacao-opcoes" aria-label="Forma de ajudar">
+                    <?php foreach ($formasDeAjudar as $chave => $f): ?>
+                        <a href="?forma=<?= h($chave) ?>#doe-agora" class="<?= $forma === $chave ? 'ativa' : '' ?>"<?= $forma === $chave ? ' aria-current="true"' : '' ?>>
+                            <span class="icone <?= h($f['icone']) ?>"></span><strong><?= h($f['titulo']) ?></strong><small><?= h($f['sub']) ?></small>
+                        </a>
+                    <?php endforeach; ?>
                 </div>
 
-                <h3>Escolha um valor</h3>
-                <div class="d-flex flex-wrap gap-2 mt-3">
-                    <button type="button" class="btn btn-outline-secondary">R$ 25</button>
-                    <button type="button" class="btn btn-outline-secondary">R$ 50</button>
-                    <button type="button" class="btn btn-outline-secondary">R$ 100</button>
-                    <button type="button" class="btn btn-outline-secondary">Outro valor</button>
+                <div class="doacao-painel">
+                    <?php if ($forma === 'valor'): ?>
+                    <form class="doacao-form" method="post" action="apoio.php">
+                        <input type="hidden" name="tipo" value="valor">
+                        <input type="text" name="site" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px">
+                        <h3>Escolha um valor</h3>
+
+                        <div class="chips mb-3" role="group" aria-label="Frequência">
+                            <input type="radio" name="recorrencia" id="freq-unica" value="unica" checked>
+                            <label for="freq-unica">Uma vez</label>
+                            <input type="radio" name="recorrencia" id="freq-mensal" value="mensal">
+                            <label for="freq-mensal">Todo mês</label>
+                        </div>
+
+                        <div class="chips mb-3" role="group" aria-label="Valor da doação">
+                            <?php foreach ($valoresSugeridos as $i => $v): ?>
+                                <input type="radio" name="valor" id="valor-<?= (int) $v ?>" value="<?= (int) $v ?>"<?= $i === 1 ? ' checked' : '' ?>>
+                                <label for="valor-<?= (int) $v ?>">R$ <?= (int) $v ?></label>
+                            <?php endforeach; ?>
+                        </div>
+
+                        <div class="row g-3 mb-3">
+                            <div class="col-sm-6">
+                                <label class="form-label" for="valorOutro">Outro valor (R$), se preferir</label>
+                                <input class="form-control" type="number" name="valor_outro" id="valorOutro" min="1" step="1" inputmode="numeric" placeholder="Ex.: 75">
+                            </div>
+                            <div class="col-sm-6">
+                                <label class="form-label" for="nomeDoador">Seu nome (opcional)</label>
+                                <input class="form-control" type="text" name="nome" id="nomeDoador" maxlength="120" autocomplete="name">
+                            </div>
+                        </div>
+
+                        <button type="submit" class="botao botao-destaque w-100 justify-content-center">Quero doar</button>
+                        <p class="doacao-demo mb-0">Sua intenção é registrada e a equipe entra em contato para combinar a doação.</p>
+                    </form>
+                    <?php endif; ?>
+
+                    <?php if ($forma === 'voluntario'): ?>
+                    <form class="doacao-form" method="post" action="apoio.php">
+                        <input type="hidden" name="tipo" value="voluntario">
+                        <input type="text" name="site" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px">
+                        <h3>Quero ser voluntário</h3>
+                        <div class="row g-3">
+                            <div class="col-sm-6">
+                                <label class="form-label" for="volNome">Seu nome</label>
+                                <input class="form-control" type="text" name="nome" id="volNome" maxlength="120" autocomplete="name" required>
+                            </div>
+                            <div class="col-sm-6">
+                                <label class="form-label" for="volContato">WhatsApp ou telefone</label>
+                                <input class="form-control" type="tel" name="contato" id="volContato" maxlength="150" autocomplete="tel" required>
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label" for="volQuando">Quando você pode ajudar?</label>
+                                <select class="form-select" name="quando" id="volQuando">
+                                    <option>Durante a semana</option>
+                                    <option>Aos fins de semana</option>
+                                    <option>Só em eventos</option>
+                                    <option>Ainda não sei</option>
+                                </select>
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label" for="volSobre">Conte um pouco sobre você (opcional)</label>
+                                <textarea class="form-control" name="sobre" id="volSobre" rows="3" maxlength="1000"></textarea>
+                            </div>
+                            <div class="col-12">
+                                <button type="submit" class="botao botao-destaque w-100 justify-content-center">Quero ser voluntário</button>
+                            </div>
+                        </div>
+                    </form>
+                    <?php endif; ?>
+
+                    <?php if ($forma === 'itens'): ?>
+                    <form class="doacao-form" method="post" action="apoio.php">
+                        <input type="hidden" name="tipo" value="itens">
+                        <input type="text" name="site" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px">
+                        <h3>O que você quer doar?</h3>
+                        <div class="row g-2 mb-3">
+                            <?php foreach (['Ração e feno', 'Materiais de montaria', 'Alimentos para eventos', 'Materiais de limpeza', 'Outros itens'] as $k => $item): ?>
+                                <div class="col-sm-6">
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" name="itens[]" id="item-<?= $k ?>" value="<?= h($item) ?>">
+                                        <label class="form-check-label" for="item-<?= $k ?>"><?= h($item) ?></label>
+                                    </div>
+                                </div>
+                            <?php endforeach; ?>
+                        </div>
+                        <div class="row g-3">
+                            <div class="col-sm-6">
+                                <label class="form-label" for="itensNome">Seu nome</label>
+                                <input class="form-control" type="text" name="nome" id="itensNome" maxlength="120" autocomplete="name" required>
+                            </div>
+                            <div class="col-sm-6">
+                                <label class="form-label" for="itensContato">WhatsApp ou telefone</label>
+                                <input class="form-control" type="tel" name="contato" id="itensContato" maxlength="150" autocomplete="tel" required>
+                            </div>
+                            <div class="col-12">
+                                <button type="submit" class="botao botao-destaque w-100 justify-content-center">Quero doar itens</button>
+                            </div>
+                        </div>
+                    </form>
+                    <?php endif; ?>
+
+                    <?php if ($forma === 'outro'): ?>
+                    <form class="doacao-form" method="post" action="apoio.php">
+                        <input type="hidden" name="tipo" value="outro">
+                        <input type="text" name="site" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px">
+                        <h3>Conte como você gostaria de ajudar</h3>
+                        <div class="row g-3">
+                            <div class="col-12">
+                                <label class="form-label" for="outroMsg">Sua ideia ou proposta</label>
+                                <textarea class="form-control" name="mensagem" id="outroMsg" rows="4" maxlength="1000" placeholder="Parceria, divulgação, um evento, uma ideia…"></textarea>
+                            </div>
+                            <div class="col-sm-6">
+                                <label class="form-label" for="outroNome">Seu nome</label>
+                                <input class="form-control" type="text" name="nome" id="outroNome" maxlength="120" autocomplete="name" required>
+                            </div>
+                            <div class="col-sm-6">
+                                <label class="form-label" for="outroContato">E-mail ou telefone</label>
+                                <input class="form-control" type="text" name="contato" id="outroContato" maxlength="150" required>
+                            </div>
+                            <div class="col-12">
+                                <button type="submit" class="botao botao-destaque w-100 justify-content-center">Enviar</button>
+                            </div>
+                        </div>
+                    </form>
+                    <?php endif; ?>
+
+                    <?php if ($aviso): ?>
+                        <p class="doacao-aviso<?= $aviso['ok'] ? '' : ' doacao-aviso--erro' ?>" role="status"><?= h($aviso['mensagem']) ?></p>
+                    <?php endif; ?>
                 </div>
-                <button type="button" class="btn btn-success mt-4">Quero doar</button>
             </div>
         </section>
     </main>
@@ -252,8 +493,11 @@ $principal = array_shift($eventos);
 
                 <!-- Marca -->
                 <div class="col-lg-4">
-                    <img class="footer-logo mb-3" src="assets/imgs/logo-icone.png" alt="Logo da Equovali">
-                    <h2 class="mb-2">Equovali</h2>
+                    <img class="footer-logo mb-3" src="assets/imgs/logo-icone.png" alt="Logo da <?= h($entidade['nome']) ?>">
+                    <h2 class="mb-2"><?= h($entidade['nome']) ?></h2>
+                    <?php if ($entidade['descricao']): ?>
+                        <p class="mb-2"><strong class="text-white"><?= h($entidade['descricao']) ?></strong></p>
+                    <?php endif; ?>
                     <p class="mb-0">
                         Associação de Famílias e Apoiadores de Equoterapia do Alto Vale do Itajaí.
                         Atendimentos gratuitos para crianças, adolescentes e adultos com deficiência
@@ -267,6 +511,7 @@ $principal = array_shift($eventos);
                     <ul>
                         <li><a href="#inicio">Início</a></li>
                         <li><a href="#o-que-fazemos">O que fazemos</a></li>
+                        <li><a href="#eventos">Eventos</a></li>
                         <li><a href="#doe-agora">Doe agora</a></li>
                     </ul>
                 </div>
@@ -275,10 +520,16 @@ $principal = array_shift($eventos);
                 <div class="col-lg-4">
                     <h2>Contato</h2>
                     <ul class="footer-contato">
-                        <?php foreach ($telefones as $telefone): ?>
+                        <?php foreach ($contatos['telefone'] as $telefone): ?>
                             <li>
                                 <span class="icone icone-telefone"></span>
-                                <a href="tel:+55<?= preg_replace('/\D/', '', $telefone) ?>"><?= htmlspecialchars($telefone) ?></a>
+                                <a href="tel:+55<?= h($somenteNumeros($telefone['valor'])) ?>"><?= h($telefone['valor']) ?></a>
+                            </li>
+                        <?php endforeach; ?>
+                        <?php foreach ($contatos['email'] as $email): ?>
+                            <li>
+                                <span class="icone icone-conversa"></span>
+                                <a href="mailto:<?= h($email['valor']) ?>"><?= h($email['valor']) ?></a>
                             </li>
                         <?php endforeach; ?>
                         <li>
@@ -289,14 +540,15 @@ $principal = array_shift($eventos);
                                 Agronômica - SC
                             </span>
                         </li>
+                        <?php if ($entidade['endereco']): ?>
                         <li>
                             <span class="icone icone-local"></span>
                             <span>
                                 <strong class="text-white">Endereço em Rio do Sul:</strong><br>
-                                Rua Leandro Dellagiustina, 330, Eugênio Schneider,
-                                Rio do Sul - SC, CEP 89167-084
+                                <?= h($entidade['endereco']) ?>
                             </span>
                         </li>
+                        <?php endif; ?>
                     </ul>
                 </div>
 
@@ -304,18 +556,24 @@ $principal = array_shift($eventos);
                 <div class="col-6 col-lg-2">
                     <h2>Redes sociais</h2>
                     <div class="footer-social">
-                        <a href="https://www.instagram.com/equovaliequoterapia/" target="_blank"
-                            rel="noopener noreferrer" aria-label="Instagram da Equovali">
+                        <?php if ($linkInstagram): ?>
+                        <a href="<?= h($linkInstagram) ?>" target="_blank"
+                            rel="noopener noreferrer" aria-label="Instagram da <?= h($entidade['nome']) ?>">
                             <span class="icone icone-instagram"></span>
                         </a>
-                        <a href="https://www.facebook.com/EQUOVALI/?locale=pt_BR" target="_blank"
-                            rel="noopener noreferrer" aria-label="Facebook da Equovali">
+                        <?php endif; ?>
+                        <?php if ($linkFacebook): ?>
+                        <a href="<?= h($linkFacebook) ?>" target="_blank"
+                            rel="noopener noreferrer" aria-label="Facebook da <?= h($entidade['nome']) ?>">
                             <span class="icone icone-facebook"></span>
                         </a>
-                        <a href="<?= htmlspecialchars($linkWhats) ?>" target="_blank"
-                            rel="noopener noreferrer" aria-label="WhatsApp da Equovali">
+                        <?php endif; ?>
+                        <?php if ($linkWhats): ?>
+                        <a href="<?= h($linkWhats) ?>" target="_blank"
+                            rel="noopener noreferrer" aria-label="WhatsApp da <?= h($entidade['nome']) ?>">
                             <span class="icone icone-whatsapp"></span>
                         </a>
+                        <?php endif; ?>
                     </div>
                 </div>
 
@@ -331,7 +589,7 @@ $principal = array_shift($eventos);
             </div>
 
             <div class="footer-direitos mt-5 pt-4 text-center">
-                &copy; <?= date('Y') ?> Equovali &ndash; Associação de Famílias e Apoiadores de
+                &copy; <?= date('Y') ?> <?= h($entidade['nome']) ?> &ndash; Associação de Famílias e Apoiadores de
                 Equoterapia do Alto Vale do Itajaí. Todos os direitos reservados.
             </div>
         </div>
